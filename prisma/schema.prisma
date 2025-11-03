@@ -1,0 +1,206 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum ApplicationStatus {
+  PENDING
+  IN_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum FormType {
+  STAFF
+  MEDIA
+  BAN_APPEAL
+  REPORT
+}
+
+model User {
+  id        String   @id @default(cuid())
+  discordId String   @unique
+  username  String
+  avatar    String?
+  roles     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  staffApplications StaffApplication[]
+  mediaApplications  MediaApplication[]
+  banAppeals         BanAppeal[]
+  reports            Report[]
+  forumPosts         ForumPost[]
+  tickets            Ticket[]
+  assignedTickets    Ticket[]         @relation("AssignedTickets")
+  ticketComments     TicketComment[]
+
+  @@map("users")
+}
+
+model StaffApplication {
+  id        String            @id @default(cuid())
+  userId    String
+  responses Json // JSON object with form responses
+  status    ApplicationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Relations
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments TicketComment[]
+
+  @@map("staff_applications")
+}
+
+model MediaApplication {
+  id        String            @id @default(cuid())
+  userId    String
+  responses Json // JSON object with form responses
+  status    ApplicationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Relations
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments TicketComment[]
+
+  @@map("media_applications")
+}
+
+model BanAppeal {
+  id        String            @id @default(cuid())
+  userId    String
+  responses Json // JSON object with form responses
+  status    ApplicationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Relations
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments TicketComment[]
+
+  @@map("ban_appeals")
+}
+
+model Report {
+  id        String            @id @default(cuid())
+  userId    String
+  responses Json // JSON object with form responses
+  status    ApplicationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Relations
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments TicketComment[]
+
+  @@map("reports")
+}
+
+model ForumPost {
+  id                 String   @id @default(cuid())
+  authorId           String
+  categoryId         String?  // Relación opcional con categoría
+  title              String
+  content            String   @db.LongText // Rich text content, muy largo
+  imageUrl           String? // URL de la imagen (externa o servida por backend)
+  isActive           Boolean  @default(true) // Campo para manejar visibilidad activo/inactivo
+  discordWebhookSent Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  author   User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category ForumCategory? @relation("CategoryPosts", fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@map("forum_posts")
+}
+
+model ApplicationForm {
+  id        String   @id @default(cuid())
+  type      FormType @unique
+  questions Json // Array of question objects
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("application_forms")
+}
+
+model Ticket {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  category    String
+  priority    String   @default("MEDIUM")
+  status      String   @default("OPEN")
+  userId      String
+  assignedTo  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignee User?          @relation("AssignedTickets", fields: [assignedTo], references: [id])
+  comments TicketComment[]
+
+  @@map("tickets")
+}
+
+model TicketComment {
+  id        String   @id @default(cuid())
+  content   String
+  authorId  String
+  ticketId  String?
+  isInternal Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations - One comment can belong to one of these ticket types
+  staffApplicationId String?
+  mediaApplicationId String?
+  banAppealId        String?
+  reportId           String?
+
+  author           User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  ticket           Ticket?           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  staffApplication StaffApplication? @relation(fields: [staffApplicationId], references: [id], onDelete: Cascade)
+  mediaApplication MediaApplication? @relation(fields: [mediaApplicationId], references: [id], onDelete: Cascade)
+  banAppeal        BanAppeal?        @relation(fields: [banAppealId], references: [id], onDelete: Cascade)
+  report           Report?           @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_comments")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String
+  action      String
+  description String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@map("activity_logs")
+}
+
+model ForumCategory {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  description String?
+  color       String?     // Color hex para la categoría
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  posts       ForumPost[] @relation("CategoryPosts")
+
+  @@map("forum_categories")
+}
